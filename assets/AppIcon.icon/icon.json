@@ -3,8 +3,8 @@
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.17647,0.23529,0.36078,1.00000",
-          "srgb:0.07451,0.10588,0.18039,1.00000"
+          "srgb:0.14118,0.19608,0.33725,1.00000",
+          "srgb:0.05490,0.08235,0.16078,1.00000"
         ]
       }
     },
@@ -12,19 +12,19 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.10588,0.13333,0.20000,1.00000",
-          "srgb:0.04314,0.05490,0.09020,1.00000"
+          "srgb:0.08627,0.11765,0.20392,1.00000",
+          "srgb:0.03137,0.04706,0.09020,1.00000"
         ]
       }
     }
   ],
   "groups": [
     {
-      "name": "4 lid",
+      "name": "3 lid",
       "layers": [
         {
           "name": "lid",
-          "image-name": "4-lid.svg",
+          "image-name": "3-lid.svg",
           "glass": true,
           "fill-specializations": [
             {
@@ -41,19 +41,19 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.45
+        "opacity": 0.5
       },
       "translucency": {
         "enabled": true,
-        "value": 0.16
+        "value": 0.55
       }
     },
     {
-      "name": "3 spark",
+      "name": "2 sun",
       "layers": [
         {
-          "name": "spark",
-          "image-name": "3-spark.svg",
+          "name": "sun",
+          "image-name": "2-sun.svg",
           "glass": true,
           "fill-specializations": [
             {
@@ -78,40 +78,11 @@
       }
     },
     {
-      "name": "2 base",
+      "name": "1 halo",
       "layers": [
         {
-          "name": "base",
-          "image-name": "2-base.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": "automatic"
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ]
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.45
-      },
-      "translucency": {
-        "enabled": true,
-        "value": 0.1
-      }
-    },
-    {
-      "name": "1 glow",
-      "layers": [
-        {
-          "name": "glow",
-          "image-name": "1-glow.svg",
+          "name": "halo",
+          "image-name": "1-halo.svg",
           "glass": false,
           "hidden-specializations": [
             {
