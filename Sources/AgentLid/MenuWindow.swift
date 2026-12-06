@@ -2,40 +2,24 @@ import AgentLidCore
 import AppKit
 import SwiftUI
 
-struct MenuLabel: View {
-    @ObservedObject var model: AppModel
-
-    var body: some View {
-        let text = model.menuBarText
-        if text.isEmpty {
-            Image(systemName: model.menuBarSymbol)
-        } else {
-            Label {
-                Text(text).monospacedDigit()
-            } icon: {
-                Image(systemName: model.menuBarSymbol)
-            }
-            .labelStyle(.titleAndIcon)
-        }
-    }
-}
-
-/// Native macOS Control Center popover (MenuBarExtra .window, macOS 26+ Liquid Glass).
-/// Zero custom backgrounds or RGB hex values; unified 26x26 circular badge grammar.
+/// Native macOS 26/27 Control Center content hosted directly inside NSGlassEffectView.
+/// Follows Apple HIG concentric geometry (24pt outer glass -> 10pt inset -> 14pt hover pills),
+/// delicate glass hairlines, and 28x28 circular Control Center badges.
 struct MenuContent: View {
     @ObservedObject var model: AppModel
-    @Environment(\.openSettings) private var openSettings
+    var onOpenSettings: () -> Void = {}
+    var onQuit: () -> Void = { NSApp.terminate(nil) }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // 1. Control Center Header
+            // 1. Control Center Header (matches Wi‑Fi / Bluetooth top bar)
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.pick(zh: "合盖运行", en: "AgentLid"))
-                        .font(.headline)
+                        .font(.system(size: 13.5, weight: .semibold))
                     Text(model.headerDetailText)
-                        .font(.caption)
+                        .font(.system(size: 11.5))
                         .foregroundStyle(model.suspendedForBattery ? Color.orange : .secondary)
                         .monospacedDigit()
                         .contentTransition(.numericText())
@@ -60,27 +44,27 @@ struct MenuContent: View {
                     .labelsHidden()
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 10)
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 11)
 
-            ControlDivider()
+            GlassDivider()
 
-            // 2. Duration Presets
+            // 2. Duration Section
             ControlSectionHeader(L10n.pick(zh: "保持时长", en: "Duration"))
 
-            VStack(spacing: 1) {
+            VStack(spacing: 2) {
                 ForEach(SessionMode.presets, id: \.self) { mode in
                     ModeCircleRow(model: model, mode: mode, reduceMotion: reduceMotion)
                 }
             }
-            .padding(.horizontal, 6)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 8)
+            .padding(.bottom, 8)
 
-            ControlDivider()
+            GlassDivider()
 
-            // 3. On-the-Go Controls
-            VStack(spacing: 1) {
+            // 3. On-the-Go Controls (same circular badge grammar)
+            VStack(spacing: 2) {
                 HotspotCircleRow(model: model, reduceMotion: reduceMotion)
 
                 if !model.passwordlessReady {
@@ -97,44 +81,42 @@ struct MenuContent: View {
                     }
                 }
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8)
 
-            ControlDivider()
+            GlassDivider()
 
-            // 4. Native Footer Rows
+            // 4. Concentric Bottom Footer Rows (matches "Wi‑Fi Settings…" / "Sound Settings…")
             VStack(spacing: 1) {
                 ControlFooterRow(
                     title: L10n.pick(zh: "AgentLid 设置…", en: "AgentLid Settings…"),
                     trailing: model.threshold > 0
                         ? L10n.pick(zh: "低电 \(model.threshold)% 关", en: "Off < \(model.threshold)%")
-                        : nil
-                ) {
-                    NSApp.activate()
-                    openSettings()
-                }
+                        : nil,
+                    action: onOpenSettings
+                )
                 ControlFooterRow(
                     title: L10n.pick(zh: "退出 AgentLid", en: "Quit AgentLid"),
-                    trailing: nil
-                ) {
-                    NSApp.terminate(nil)
-                }
+                    trailing: nil,
+                    action: onQuit
+                )
             }
-            .padding(.horizontal, 6)
-            .padding(.top, 4)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 8)
+            .padding(.top, 6)
+            .padding(.bottom, 9)
         }
-        .frame(width: 288)
-        .onAppear { model.menuOpened() }
+        .frame(width: 296)
     }
 }
 
 // MARK: - Control Center Primitives
 
-private struct ControlDivider: View {
+private struct GlassDivider: View {
     var body: some View {
-        Divider()
-            .padding(.horizontal, 14)
+        Rectangle()
+            .fill(Color.primary.opacity(0.10))
+            .frame(height: 0.5)
+            .padding(.horizontal, 16)
     }
 }
 
@@ -144,11 +126,11 @@ private struct ControlSectionHeader: View {
 
     var body: some View {
         Text(title)
-            .font(.caption.weight(.semibold))
+            .font(.system(size: 11.5, weight: .semibold))
             .foregroundStyle(.secondary)
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+            .padding(.horizontal, 16)
+            .padding(.top, 9)
+            .padding(.bottom, 5)
     }
 }
 
@@ -161,13 +143,13 @@ private struct ControlCircleBadge: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(active ? AnyShapeStyle(activeColor) : AnyShapeStyle(Color.primary.opacity(0.09)))
+                .fill(active ? AnyShapeStyle(activeColor) : AnyShapeStyle(Color.primary.opacity(0.10)))
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(active ? Color.white : Color.primary.opacity(0.85))
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(active ? Color.white : Color.primary.opacity(0.88))
                 .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
         }
-        .frame(width: 26, height: 26)
+        .frame(width: 28, height: 28)
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.82), value: active)
         .accessibilityHidden(true)
     }
@@ -209,11 +191,11 @@ private struct ControlCircleRow: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.body.weight(active ? .medium : .regular))
+                        .font(.system(size: 13, weight: active ? .medium : .regular))
                         .lineLimit(1)
                     if let subtitle {
                         Text(subtitle)
-                            .font(.caption2)
+                            .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -223,7 +205,7 @@ private struct ControlCircleRow: View {
 
                 if let trailing, !trailing.isEmpty {
                     Text(trailing)
-                        .font(.caption)
+                        .font(.system(size: 11.5))
                         .foregroundStyle(active ? activeColor : .secondary)
                         .monospacedDigit()
                         .contentTransition(.numericText())
@@ -232,20 +214,20 @@ private struct ControlCircleRow: View {
 
                 if checkmark {
                     Image(systemName: "checkmark")
-                        .font(.caption.weight(.semibold))
+                        .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(activeColor)
                 } else if chevron {
                     Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
+                        .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }
             }
             .padding(.horizontal, 8)
-            .frame(height: subtitle == nil ? 34 : 38)
+            .frame(height: subtitle == nil ? 36 : 42)
             .contentShape(Rectangle())
             .background(
                 hover ? Color.primary.opacity(0.08) : .clear,
-                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
             )
         }
         .buttonStyle(ControlRowButtonStyle(reduceMotion: reduceMotion))
@@ -341,21 +323,21 @@ private struct ControlFooterRow: View {
         Button(action: action) {
             HStack {
                 Text(title)
-                    .font(.body)
+                    .font(.system(size: 13))
                 Spacer(minLength: 8)
                 if let trailing {
                     Text(trailing)
-                        .font(.caption)
+                        .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
             }
             .padding(.horizontal, 8)
-            .frame(height: 28)
+            .frame(height: 30)
             .contentShape(Rectangle())
             .background(
                 hover ? Color.primary.opacity(0.08) : .clear,
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
             )
         }
         .buttonStyle(.plain)

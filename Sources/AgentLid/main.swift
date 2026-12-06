@@ -1,9 +1,9 @@
 import AppKit
-import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel(snapshot: Snapshot.active)
+    private var statusBarController: StatusBarController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         model.start()
+        statusBarController = StatusBarController(model: model)
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -23,25 +24,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-struct AgentLidApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-
-    var body: some Scene {
-        MenuBarExtra(isInserted: .constant(!Snapshot.active)) {
-            MenuContent(model: delegate.model)
-        } label: {
-            MenuLabel(model: delegate.model)
-        }
-        .menuBarExtraStyle(.window)
-
-        Settings {
-            SettingsView(model: delegate.model)
-        }
-    }
-}
-
 let args = CommandLine.arguments
 if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
     Snapshot.dir = URL(fileURLWithPath: args[i + 1])
 }
-MainActor.assumeIsolated { AgentLidApp.main() }
+
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    let delegate = AppDelegate()
+    app.delegate = delegate
+    app.run()
+}

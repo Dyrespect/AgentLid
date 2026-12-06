@@ -42,8 +42,8 @@ enum Snapshot {
     }
 
     private static func menuCard<V: View>(_ v: V) -> some View {
-        v.background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator))
+        v.background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.75))
             .padding(14)
     }
 
