@@ -11,8 +11,8 @@ struct SettingsView: View {
                 Toggle(
                     L10n.pick(zh: "网络防断连", en: "Network Keep-Alive"),
                     isOn: Binding(
-                        get: { model.keepHotspotAlive },
-                        set: { model.setKeepHotspotAlive($0) }
+                        get: { model.keepNetworkAlive },
+                        set: { model.setKeepNetworkAlive($0) }
                     )
                 )
                 Picker(

@@ -42,16 +42,20 @@ expect(SudoersRule.isValidUsername("bad user"), false, "rejects spaces")
 expect(SudoersRule.isValidUsername("alice\nALL=(ALL) ALL"), false, "rejects newline injection")
 expect(SudoersRule.make(username: "alice")?.contains("NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"), true, "narrow pmset-only rule")
 
-// 5. Bilingual mode & duration formatting
-for m in SessionMode.presets {
-    expect(SessionMode.from(rawKey: m.rawKey), m, "round-trip \(m.rawKey)")
-    expect(m.title(lang: .en).isEmpty, false, "EN title non-empty \(m.rawKey)")
-    expect(m.title(lang: .zh).isEmpty, false, "ZH title non-empty \(m.rawKey)")
+// 5. 12-stop capsule slider duration model & bilingual formatting
+expect(DurationOption.sliderStops.count, 12, "12 slider stops")
+expect(DurationOption.sliderStops.last, .indefinite, "rightmost stop is Forever")
+for (idx, stop) in DurationOption.sliderStops.enumerated() {
+    expect(stop.sliderIndex, idx, "sliderIndex \(stop.rawKey)")
+    expect(DurationOption.fromSliderIndex(idx), stop, "fromSliderIndex \(idx)")
+    expect(DurationOption.from(rawKey: stop.rawKey), stop, "round-trip \(stop.rawKey)")
+    expect(stop.title(lang: .en).isEmpty, false, "EN title \(stop.rawKey)")
+    expect(stop.title(lang: .zh).isEmpty, false, "ZH title \(stop.rawKey)")
 }
 expect(DurationFormat.compact(42 * 60, lang: .en), "42m", "EN compact minutes")
-expect(DurationFormat.compact(90 * 60, lang: .en), "1h 30m", "EN compact hours+minutes")
+expect(DurationFormat.compact(165 * 60, lang: .en), "2h 45m", "EN compact hours+minutes")
 expect(DurationFormat.compact(42 * 60, lang: .zh), "42分", "ZH compact minutes")
-expect(DurationFormat.compact(90 * 60, lang: .zh), "1小时30分", "ZH compact hours+minutes")
+expect(DurationFormat.compact(165 * 60, lang: .zh), "2小时45分", "ZH compact hours+minutes")
 
 // 6. SF Symbols verification
 let symbols = [
@@ -59,10 +63,9 @@ let symbols = [
     "bolt.horizontal.circle.fill",
     "battery.25percent",
     "infinity",
-    "clock",
+    "clock.fill",
     "wifi",
     "touchid",
-    "checkmark",
     "checkmark.circle.fill",
     "chevron.right",
 ]

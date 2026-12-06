@@ -52,7 +52,7 @@ If you run **Claude Code, Codex, Cursor, or background AI agents** on a MacBook 
 - **True Lid-Closed Operation** — toggles Apple's `pmset -a disablesleep` cleanly while holding a system-sleep assertion (not display-wake), so your screen stays off to save battery while CPU and Wi‑Fi stay alive.
 - **Network Keep-Alive** — sends a lightweight direct `HEAD` ping (`< 200 bytes`, bypassing system proxies) every 25 seconds while active so phone hotspots, pocket Wi‑Fi, and car Wi‑Fi never idle out.
 - **Native macOS Control Center UI** — built in pure SwiftUI (`MenuBarExtra(.window)` + macOS Liquid Glass + native grouped `Settings`), zero Electron, zero hardcoded RGB colors, automatic English & Simplified Chinese.
-- **Bounded Sessions** — keep active **Indefinitely**, **Until Lid Reopens**, or for **30m / 1h / 2h** with live menu bar countdown.
+- **Control Center Duration Slider** — drag smoothly with haptic detents from **15m to 12h or Forever (`∞`)**, plus an independent **Auto-Off on Reopen** toggle that can be combined with any timer.
 - **Safety Guardrails** — automatic low-battery cutoff (defaults to **20%**, resumes on AC after +5% hysteresis), startup `pmset -g` reconciliation, and automatic sleep restoration on quit.
 - **Zero-Daemon Passwordless Toggle** — optional one-click authorization writes a minimal `/etc/sudoers.d/agentlid` rule restricted strictly to `pmset -a disablesleep 0` and `1` (validated with `visudo -cf`). No 24/7 root daemon runs, and you can revoke it anytime from Settings.
 

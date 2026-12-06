@@ -10,9 +10,10 @@ final class AppModel: ObservableObject {
     @Published var intent = false
     @Published var suspendedForBattery = false
     @Published var busy = false
-    @Published var selectedMode: SessionMode = .indefinite
+    @Published var duration: DurationOption = .indefinite
+    @Published var autoOffOnReopen = false
     @Published var threshold: Int = 20
-    @Published var keepHotspotAlive = true
+    @Published var keepNetworkAlive = true
     @Published var showMenuText = true
     @Published var passwordlessReady = false
     @Published var launchAtLogin = false
@@ -34,9 +35,10 @@ final class AppModel: ObservableObject {
     private let networkMonitor = NetworkMonitor()
 
     private enum Keys {
-        static let mode = "agentlid.selectedMode"
+        static let duration = "agentlid.duration"
+        static let autoOffOnReopen = "agentlid.autoOffOnReopen"
         static let threshold = "agentlid.autoOffThreshold"
-        static let hotspot = "agentlid.keepHotspotAlive"
+        static let networkAlive = "agentlid.keepNetworkAlive"
         static let menuText = "agentlid.showMenuText"
     }
 
@@ -45,16 +47,19 @@ final class AppModel: ObservableObject {
         guard !snapshot else { return }
 
         let d = UserDefaults.standard
-        if let rawMode = d.string(forKey: Keys.mode) {
-            selectedMode = SessionMode.from(rawKey: rawMode)
+        if let raw = d.string(forKey: Keys.duration) {
+            duration = DurationOption.from(rawKey: raw)
+        }
+        if d.object(forKey: Keys.autoOffOnReopen) != nil {
+            autoOffOnReopen = d.bool(forKey: Keys.autoOffOnReopen)
         }
         if d.object(forKey: Keys.threshold) != nil {
             threshold = d.integer(forKey: Keys.threshold)
         } else {
             threshold = 20
         }
-        if d.object(forKey: Keys.hotspot) != nil {
-            keepHotspotAlive = d.bool(forKey: Keys.hotspot)
+        if d.object(forKey: Keys.networkAlive) != nil {
+            keepNetworkAlive = d.bool(forKey: Keys.networkAlive)
         }
         if d.object(forKey: Keys.menuText) != nil {
             showMenuText = d.bool(forKey: Keys.menuText)
@@ -135,21 +140,37 @@ final class AppModel: ObservableObject {
             suspendedForBattery = false
             return
         }
-        applyIntent(wantOn, mode: selectedMode)
+        applyIntent(wantOn, duration: duration)
     }
 
-    func selectMode(_ mode: SessionMode) {
-        selectedMode = mode
+    /// Commits a slider drag/click stop. Updates timer live if active, or turns on if currently off.
+    func commitDuration(_ option: DurationOption) {
+        duration = option
         if !snapshot {
-            UserDefaults.standard.set(mode.rawKey, forKey: Keys.mode)
+            UserDefaults.standard.set(option.rawKey, forKey: Keys.duration)
         }
         guard !snapshot else { return }
 
         if effectiveActive {
-            armSession(for: mode)
+            armTimer(for: option)
             requestNotificationsIfNeeded()
         } else {
-            applyIntent(true, mode: mode)
+            applyIntent(true, duration: option)
+        }
+    }
+
+    func setAutoOffOnReopen(_ on: Bool) {
+        autoOffOnReopen = on
+        if !snapshot {
+            UserDefaults.standard.set(on, forKey: Keys.autoOffOnReopen)
+            if effectiveActive {
+                if on {
+                    lidSession.start(lidClosed: lidMonitor.isClosed)
+                    requestNotificationsIfNeeded()
+                } else {
+                    lidSession.cancel()
+                }
+            }
         }
     }
 
@@ -164,10 +185,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func setKeepHotspotAlive(_ on: Bool) {
-        keepHotspotAlive = on
+    func setKeepNetworkAlive(_ on: Bool) {
+        keepNetworkAlive = on
         if !snapshot {
-            UserDefaults.standard.set(on, forKey: Keys.hotspot)
+            UserDefaults.standard.set(on, forKey: Keys.networkAlive)
             syncKeepers()
         }
     }
@@ -294,7 +315,7 @@ final class AppModel: ObservableObject {
         return !b.onAC && b.percent < threshold
     }
 
-    private func applyIntent(_ wantOn: Bool, mode: SessionMode) {
+    private func applyIntent(_ wantOn: Bool, duration: DurationOption) {
         guard !busy else { return }
         busy = true
 
@@ -309,7 +330,12 @@ final class AppModel: ObservableObject {
                         self.suspendedForBattery = false
                         self.overrideBattery = wantOn && self.isBelowFloor
                         if wantOn {
-                            self.armSession(for: mode)
+                            self.armTimer(for: duration)
+                            if self.autoOffOnReopen {
+                                self.lidSession.start(lidClosed: self.lidMonitor.isClosed)
+                            } else {
+                                self.lidSession.cancel()
+                            }
                             self.requestNotificationsIfNeeded()
                         } else {
                             self.cancelTimersAndSessions()
@@ -328,14 +354,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func armSession(for mode: SessionMode) {
-        cancelTimersAndSessions()
-        switch mode {
-        case .indefinite:
-            break
-        case .untilLidReopens:
-            lidSession.start(lidClosed: lidMonitor.isClosed)
-        case .minutes(let m):
+    private func armTimer(for option: DurationOption) {
+        countdownTicker?.invalidate()
+        countdownTicker = nil
+        deadline = nil
+        remainingSeconds = nil
+
+        if case .minutes(let m) = option {
             let end = Date().addingTimeInterval(TimeInterval(m * 60))
             deadline = end
             remainingSeconds = max(0, end.timeIntervalSinceNow)
@@ -459,7 +484,7 @@ final class AppModel: ObservableObject {
     private func syncKeepers() {
         if effectiveActive {
             wakeKeeper.prevent()
-            hotspotKeeper.setRunning(keepHotspotAlive)
+            hotspotKeeper.setRunning(keepNetworkAlive)
         } else {
             wakeKeeper.allow()
             hotspotKeeper.setRunning(false)
@@ -482,7 +507,7 @@ final class AppModel: ObservableObject {
         if let rem = remainingSeconds {
             return DurationFormat.compact(rem)
         }
-        if selectedMode == .untilLidReopens {
+        if autoOffOnReopen {
             return lidClosed
                 ? L10n.pick(zh: "合盖中", en: "Lid")
                 : L10n.pick(zh: "掀开停", en: "Lid")
@@ -509,12 +534,12 @@ final class AppModel: ObservableObject {
                     zh: "剩余 \(DurationFormat.compact(rem))",
                     en: "\(DurationFormat.compact(rem)) left"
                 )
-            } else if selectedMode == .untilLidReopens {
+            } else if autoOffOnReopen {
                 main = lidClosed
                     ? L10n.pick(zh: "合盖中 · 掀开即恢复", en: "Lid closed · Auto-off on open")
-                    : L10n.pick(zh: "重新开盖后恢复", en: "Until lid reopens")
+                    : L10n.pick(zh: "合盖后掀开即恢复", en: "Auto-off on reopen")
             } else {
-                main = L10n.pick(zh: "合盖保持 Agent 运行", en: "Running with lid closed")
+                main = L10n.pick(zh: "合盖保持运行", en: "Running with lid closed")
             }
             return [main, batteryPart].compactMap { $0 }.joined(separator: " · ")
         }
@@ -528,7 +553,7 @@ final class AppModel: ObservableObject {
 
     private func requestNotificationsIfNeeded() {
         guard Bundle.main.bundleIdentifier != nil else { return }
-        guard threshold > 0 || selectedMode != .indefinite else { return }
+        guard threshold > 0 || duration != .indefinite || autoOffOnReopen else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 

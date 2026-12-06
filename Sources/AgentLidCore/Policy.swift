@@ -27,32 +27,56 @@ public enum L10n {
     }
 }
 
-/// Active sleep-prevention session mode
-public enum SessionMode: Equatable, Hashable, Sendable {
-    case indefinite
-    case untilLidReopens
+/// Non-linear duration stops for the Control Center capsule slider (15m .. 12h .. Forever)
+public enum DurationOption: Equatable, Hashable, Sendable {
     case minutes(Int)
+    case indefinite
 
-    public static let presets: [SessionMode] = [
-        .indefinite,
-        .untilLidReopens,
+    public static let sliderStops: [DurationOption] = [
+        .minutes(15),
         .minutes(30),
+        .minutes(45),
         .minutes(60),
+        .minutes(90),
         .minutes(120),
+        .minutes(180),
+        .minutes(240),
+        .minutes(360),
+        .minutes(480),
+        .minutes(720),
+        .indefinite,
     ]
+
+    public var sliderIndex: Int {
+        Self.sliderStops.firstIndex(of: self) ?? (Self.sliderStops.count - 1)
+    }
+
+    public static func fromSliderIndex(_ index: Int) -> DurationOption {
+        let clamped = min(max(index, 0), sliderStops.count - 1)
+        return sliderStops[clamped]
+    }
 
     public var rawKey: String {
         switch self {
         case .indefinite: return "indefinite"
-        case .untilLidReopens: return "lid"
         case .minutes(let m): return "m:\(m)"
         }
     }
 
-    public static func from(rawKey: String) -> SessionMode {
-        if rawKey == "lid" { return .untilLidReopens }
-        if rawKey.hasPrefix("m:"), let m = Int(rawKey.dropFirst(2)), m > 0 {
-            return .minutes(m)
+    public static func from(rawKey: String) -> DurationOption {
+        if rawKey.hasPrefix("m:"), let m = Int(rawKey.dropFirst(2)) {
+            let candidate = DurationOption.minutes(m)
+            if sliderStops.contains(candidate) {
+                return candidate
+            }
+            // Snap legacy/custom minute value to nearest stop
+            let timed = sliderStops.compactMap { opt -> Int? in
+                if case .minutes(let v) = opt { return v }
+                return nil
+            }
+            if let nearest = timed.min(by: { abs($0 - m) < abs($1 - m) }) {
+                return .minutes(nearest)
+            }
         }
         return .indefinite
     }
@@ -60,34 +84,20 @@ public enum SessionMode: Equatable, Hashable, Sendable {
     public func title(lang: AppLanguage = L10n.current) -> String {
         switch self {
         case .indefinite:
-            return L10n.pick(zh: "一直开启", en: "Indefinitely", lang: lang)
-        case .untilLidReopens:
-            return L10n.pick(zh: "重新开盖为止", en: "Until Lid Reopens", lang: lang)
+            return L10n.pick(zh: "一直开启", en: "Forever", lang: lang)
         case .minutes(let m):
             if m < 60 {
-                return L10n.pick(zh: "\(m) 分钟", en: "\(m) Minutes", lang: lang)
+                return L10n.pick(zh: "\(m) 分钟", en: "\(m) min", lang: lang)
             }
             let h = m / 60
-            return L10n.pick(zh: "\(h) 小时", en: h == 1 ? "1 Hour" : "\(h) Hours", lang: lang)
-        }
-    }
-
-    public func hint(lang: AppLanguage = L10n.current) -> String {
-        switch self {
-        case .indefinite:
-            return L10n.pick(zh: "手动关", en: "Manual", lang: lang)
-        case .untilLidReopens:
-            return L10n.pick(zh: "掀开即恢复", en: "Auto-off", lang: lang)
-        case .minutes:
-            return ""
-        }
-    }
-
-    public var symbol: String {
-        switch self {
-        case .indefinite: return "infinity"
-        case .untilLidReopens: return "laptopcomputer"
-        case .minutes: return "clock"
+            let rem = m % 60
+            if lang == .zh {
+                return rem == 0 ? "\(h) 小时" : "\(h) 小时 \(rem) 分"
+            }
+            if rem == 0 {
+                return h == 1 ? "1 hour" : "\(h) hours"
+            }
+            return "\(h)h \(rem)m"
         }
     }
 }
@@ -127,7 +137,7 @@ public enum AutoOffPolicy {
     }
 }
 
-/// State machine for "Until Lid Reopens" sessions
+/// State machine for "Auto-Off on Lid Reopen"
 public final class LidSessionTracker {
     private enum State {
         case inactive

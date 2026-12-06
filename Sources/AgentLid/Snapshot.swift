@@ -20,9 +20,10 @@ enum Snapshot {
 
                     let activeModel = AppModel(snapshot: true)
                     activeModel.intent = true
-                    activeModel.selectedMode = .minutes(60)
-                    activeModel.remainingSeconds = 48 * 60
-                    activeModel.keepHotspotAlive = true
+                    activeModel.duration = .minutes(180)
+                    activeModel.remainingSeconds = 165 * 60
+                    activeModel.autoOffOnReopen = true
+                    activeModel.keepNetworkAlive = true
                     activeModel.threshold = 20
                     activeModel.passwordlessReady = true
                     activeModel.battery = BatterySnapshot(percent: 84, onAC: false, charging: false)
