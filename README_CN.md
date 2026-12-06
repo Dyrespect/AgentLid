@@ -1,0 +1,108 @@
+<p align="center">
+  <img width="112" height="112" src="assets/icon.png" alt="AgentLid 图标">
+</p>
+
+<h1 align="center">AgentLid</h1>
+
+<p align="center">
+  <strong>合上 MacBook 屏幕，AI Agent 照常干活 —— 内置 iPhone 个人热点防断连。</strong>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="#核心能力">核心能力</a> ·
+  <a href="#安装与构建">安装与构建</a> ·
+  <a href="#工作原理">工作原理</a> ·
+  <a href="#签名与公证发布">签名与公证发布</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-14%2B-informational" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/Swift-SwiftUI%20%E5%8E%9F%E7%94%9F-orange" alt="纯 SwiftUI 原生">
+  <img src="https://img.shields.io/badge/License-MIT-green" alt="MIT 协议">
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/zh-active-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/zh-active-light.png">
+    <img width="320" alt="AgentLid 控制中心菜单栏小窗" src="assets/zh-active-light.png">
+  </picture>
+  &nbsp;&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/zh-settings-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/zh-settings-light.png">
+    <img width="420" alt="AgentLid 原生设置窗口" src="assets/zh-settings-light.png">
+  </picture>
+</p>
+
+---
+
+## 为什么做 AgentLid？
+
+当你在 MacBook 上跑着 **Claude Code、Codex、Cursor 或本地 AI Agent**，想合上屏幕、连着 **iPhone 个人热点** 带出门继续干活时，会撞上两个最头疼的坑：
+
+1. **合盖强制休眠**：普通 `caffeinate` 防休眠工具只管亮屏闲置，拦不住合盖触发的硬件睡眠。
+2. **手机热点 90 秒自动断网**：一旦 Agent 在本地思考或等你下一条指令、超过约 60～90 秒没网络流量，iPhone 会自动踢掉合盖 MacBook 的热点连接，电脑直接失联。
+
+**AgentLid** 把这两件事放进一个像苹果自带「控制中心」一样克制干净的菜单栏小窗里，点一下拨开就能合盖拎走。
+
+## 核心能力
+
+- **真·合盖不休眠且更省电**：底层切换苹果原生 `pmset -a disablesleep`，同时只持系统防闲置断言（不强制点亮屏幕），合盖灭屏省电、CPU 与网卡持续在线。
+- **iPhone 个人热点防断连**：开启期间每 25 秒发一次不到 200 字节的直连心跳（绕过系统代理直通热点），彻底治好热点空闲断连。
+- **纯正 macOS 控制中心质感**：纯 SwiftUI 编写（`MenuBarExtra(.window)` 原生 Liquid Glass 液态玻璃 + 26×26 圆形控制中心徽章 + 原生分组设置窗），零 Electron、零硬编码颜色，自动跟随中英文与浅色/深色模式。
+- **灵活的保持时长**：支持 **一直开启**、**重新开盖为止**、**30 分钟 / 1 小时 / 2 小时**，菜单栏实时显示剩余时间防忘关。
+- **底线安全护栏**：默认开启 **20% 低电量自动恢复休眠**（插电回充 +5% 自动恢复）、启动对账真实 `pmset -g` 状态、退出软件自动复位系统休眠。
+- **无常驻守护进程的免密切换**：可选一键授权，仅在 `/etc/sudoers.d/agentlid` 写入放行 `pmset -a disablesleep 0/1` 的最小规则（经 `visudo -cf` 校验），不跑 24 小时 root 后台进程，设置里随时一键撤销。
+
+## 安装与构建
+
+### 从源码一行构建（推荐）
+
+需要 macOS 14 及以上与 Command Line Tools（无需打开 Xcode）：
+
+```bash
+git clone https://github.com/Dyrespect/AgentLid.git
+cd AgentLid
+./build.sh
+cp -R build/AgentLid.app /Applications/AgentLid.app
+open /Applications/AgentLid.app
+```
+
+> **为什么不上架 Mac App Store？**
+> Mac App Store 强制应用沙盒，会封死系统级 `pmset` 休眠开关。与 Lunar、AlDente、BetterDisplay 一样，AgentLid 通过开源源码与 GitHub Releases 直接分发。
+
+## 工作原理
+
+- **合盖开关**：执行 `/usr/bin/pmset -a disablesleep 1`（关闭或退出时恢复为 `0`）。授权 `/etc/sudoers.d/agentlid` 后走 `sudo -n` 毫秒级免密切换，未授权时自动回退系统管理员认证弹窗。
+- **系统级防闲置**：调用 `IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleSystemSleep)`，避免亮屏耗电。
+- **热点保活**：通过独立直连 `URLSession`（`connectionProxyDictionary = [:]`）每 25 秒向 `http://captive.apple.com/hotspot-detect.html` 发一次轻量 `HEAD` 请求。
+- **隐私承诺**：零统计、零埋点、零崩溃上报。
+
+## 出门散热提醒
+
+- Apple Silicon 跑日常 AI 对话和轻量编辑功耗仅几瓦，放宽松包里或车座上基本不发热；
+- 如果后台在跑全量编译、Docker 等满载任务，请勿把合盖的 MacBook 塞进密封厚内胆包里；
+- 若意外断电导致系统残留不休眠状态，重新打开 AgentLid 会自动对账复位，也可在终端运行 `sudo pmset -a disablesleep 0`。
+
+## 签名与公证发布
+
+如果你有付费 Apple Developer 账号，可用内置脚本一键打出通用架构（Apple Silicon + Intel）并完成 Apple 公证的分发包：
+
+```bash
+SIGN_ID="Developer ID Application: Your Name (TEAMID)" \
+NOTARY_PROFILE="AgentLidNotary" \
+VERSION="1.0.0" \
+./scripts/notarize.sh
+```
+
+仓库同时自带 `.github/workflows/release.yml`，推送 `v*.*.*` 标签即可自动构建、签名、公证并发布到 GitHub Releases。
+
+## 致谢
+
+本项目在 `pmset disablesleep`、低电量回差保护与合盖重开状态机思路上受到 MIT 开源项目 [daemonphantom/Awayke](https://github.com/daemonphantom/Awayke) 的启发，在此致谢。AgentLid 以 SwiftPM + 原生 SwiftUI 控制中心范式完全重写，并专门补齐了移动场景下的 iPhone 个人热点保活与双语体验。
+
+## 开源协议
+
+[MIT](LICENSE)

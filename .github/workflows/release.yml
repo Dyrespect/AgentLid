@@ -1,0 +1,74 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+jobs:
+  release:
+    runs-on: macos-15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Import Developer ID Certificate
+        if: ${{ secrets.APPLE_DEV_ID_CERT_P12_BASE64 != '' }}
+        env:
+          CERT_P12_BASE64: ${{ secrets.APPLE_DEV_ID_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.APPLE_DEV_ID_CERT_PASSWORD }}
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          CERT_PATH="$RUNNER_TEMP/cert.p12"
+          echo "$CERT_P12_BASE64" | base64 --decode > "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$KEYCHAIN_PATH"
+
+      - name: Build Universal AgentLid.app
+        env:
+          SIGN_ID: ${{ secrets.APPLE_SIGN_ID }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}" UNIVERSAL=1 ./build.sh
+
+      - name: Zip & Notarize
+        if: ${{ secrets.APPLE_SIGN_ID != '' && secrets.APPLE_ID != '' }}
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_PASSWORD }}
+        run: |
+          ditto -c -k --keepParent build/AgentLid.app AgentLid.app.zip
+          xcrun notarytool submit AgentLid.app.zip \
+            --apple-id "$APPLE_ID" \
+            --team-id "$TEAM_ID" \
+            --password "$NOTARY_PASSWORD" \
+            --wait
+          xcrun stapler staple build/AgentLid.app
+          rm -f AgentLid.app.zip
+          ditto -c -k --keepParent build/AgentLid.app AgentLid.app.zip
+
+      - name: Zip (Unsigned / Ad-hoc Fallback)
+        if: ${{ secrets.APPLE_SIGN_ID == '' }}
+        run: |
+          ditto -c -k --keepParent build/AgentLid.app AgentLid.app.zip
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "AgentLid ${{ github.ref_name }}"
+          files: AgentLid.app.zip
+          generate_release_notes: true
+
+      - name: Clean Up Keychain
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/build.keychain" || true

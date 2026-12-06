@@ -1,0 +1,94 @@
+import AgentLidCore
+import AppKit
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(
+                    L10n.pick(zh: "手机热点防断连", en: "Hotspot Keep-Alive"),
+                    isOn: Binding(
+                        get: { model.keepHotspotAlive },
+                        set: { model.setKeepHotspotAlive($0) }
+                    )
+                )
+                Picker(
+                    L10n.pick(zh: "低电量自动恢复休眠", en: "Low-Battery Auto-Off"),
+                    selection: Binding(
+                        get: { model.threshold },
+                        set: { model.setThreshold($0) }
+                    )
+                ) {
+                    Text(L10n.pick(zh: "关闭", en: "Off")).tag(0)
+                    Text(L10n.pick(zh: "低于 10%", en: "Below 10%")).tag(10)
+                    Text(L10n.pick(zh: "低于 20%（推荐）", en: "Below 20% (Recommended)")).tag(20)
+                    Text(L10n.pick(zh: "低于 30%", en: "Below 30%")).tag(30)
+                }
+            } header: {
+                Text(L10n.pick(zh: "出门护栏", en: "On the Go"))
+            } footer: {
+                Text(L10n.pick(
+                    zh: "合盖开启期间每 25 秒发一次极轻量直连心跳防止 iPhone 个人热点空闲断连；使用电池且电量低于设定值时自动恢复系统休眠。",
+                    en: "Sends a tiny direct ping every 25s while active so iPhone Personal Hotspot stays connected. Automatically restores sleep when battery drops below the limit."
+                ))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Section(L10n.pick(zh: "通用", en: "General")) {
+                Toggle(
+                    L10n.pick(zh: "开机时自动打开", en: "Launch at Login"),
+                    isOn: Binding(
+                        get: { model.launchAtLogin },
+                        set: { model.setLaunchAtLogin($0) }
+                    )
+                )
+                Toggle(
+                    L10n.pick(zh: "菜单栏显示状态文字", en: "Show Status in Menu Bar"),
+                    isOn: Binding(
+                        get: { model.showMenuText },
+                        set: { model.setShowMenuText($0) }
+                    )
+                )
+            }
+
+            Section {
+                LabeledContent(L10n.pick(zh: "一键免密切换", en: "Passwordless Toggle")) {
+                    if model.passwordlessReady {
+                        HStack(spacing: 10) {
+                            Label(L10n.pick(zh: "已授权", en: "Authorized"), systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                            Button(L10n.pick(zh: "撤销…", en: "Revoke…")) {
+                                model.revokePasswordless()
+                            }
+                        }
+                    } else {
+                        Button(L10n.pick(zh: "授权并开启…", en: "Authorize…")) {
+                            model.setupPasswordless()
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+            } header: {
+                Text(L10n.pick(zh: "系统权限", en: "Permissions"))
+            } footer: {
+                Text(L10n.pick(
+                    zh: "仅通过 \(SudoersRule.filePath) 放行 pmset -a disablesleep 0 与 1，不运行常驻后台进程，随时可一键撤销。",
+                    en: "Permits only '/usr/bin/pmset -a disablesleep 0' and '1' via \(SudoersRule.filePath). No background daemon runs, and you can revoke it anytime."
+                ))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 450, height: 468)
+        .onAppear { model.refreshPermissionsAndLoginItem() }
+    }
+}
