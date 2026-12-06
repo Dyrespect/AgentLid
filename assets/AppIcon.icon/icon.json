@@ -3,8 +3,8 @@
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.14118,0.19608,0.33725,1.00000",
-          "srgb:0.05490,0.08235,0.16078,1.00000"
+          "srgb:0.98039,0.98431,0.99216,1.00000",
+          "srgb:0.89020,0.91373,0.95294,1.00000"
         ]
       }
     },
@@ -12,19 +12,19 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.08627,0.11765,0.20392,1.00000",
-          "srgb:0.03137,0.04706,0.09020,1.00000"
+          "srgb:0.13725,0.16078,0.21176,1.00000",
+          "srgb:0.06667,0.08235,0.11765,1.00000"
         ]
       }
     }
   ],
   "groups": [
     {
-      "name": "3 lid",
+      "name": "2 agent",
       "layers": [
         {
-          "name": "lid",
-          "image-name": "3-lid.svg",
+          "name": "agent",
+          "image-name": "sym-infinity.png",
           "glass": true,
           "fill-specializations": [
             {
@@ -41,36 +41,7 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
-      },
-      "translucency": {
-        "enabled": true,
-        "value": 0.55
-      }
-    },
-    {
-      "name": "2 sun",
-      "layers": [
-        {
-          "name": "sun",
-          "image-name": "2-sun.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": "automatic"
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ]
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.35
+        "opacity": 0.14
       },
       "translucency": {
         "enabled": false,
@@ -78,28 +49,33 @@
       }
     },
     {
-      "name": "1 halo",
+      "name": "1 macbook",
       "layers": [
         {
-          "name": "halo",
-          "image-name": "1-halo.svg",
-          "glass": false,
-          "hidden-specializations": [
+          "name": "macbook",
+          "image-name": "macbook-prism.png",
+          "glass": true,
+          "fill-specializations": [
             {
-              "value": false
+              "value": "automatic"
             },
             {
               "appearance": "tinted",
-              "value": true
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
             }
           ]
         }
       ],
       "shadow": {
-        "kind": "none",
-        "opacity": 0
+        "kind": "neutral",
+        "opacity": 0.34
       },
-      "specular": false
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
     }
   ],
   "supported-platforms": {
