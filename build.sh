@@ -37,7 +37,8 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 echo "== 4. Generating AppIcon.icns"
 ICON_PNG="$OUT/icon-1024.png"
-swift -module-cache-path "$SWIFTPM_MODULECACHE_OVERRIDE" scripts/make-icon.swift "$ICON_PNG"
+swift -module-cache-path "$SWIFTPM_MODULECACHE_OVERRIDE" scripts/make-icon.swift "$HERE/assets/icon-master.png" "$ICON_PNG"
+sips -z 512 512 "$ICON_PNG" --out "$HERE/assets/icon.png" >/dev/null
 SET="$OUT/AppIcon.iconset"
 rm -rf "$SET" && mkdir -p "$SET"
 for s in 16 32 128 256 512; do

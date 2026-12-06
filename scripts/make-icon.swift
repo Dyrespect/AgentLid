@@ -1,13 +1,14 @@
-// Generates a native macOS squircle AppIcon (1024px canvas, 824px rounded body + subtle drop shadow).
-// Usage: swift scripts/make-icon.swift <output-1024.png>
+// Masks assets/icon-master.png into Apple's macOS app icon grid (824x824 continuous squircle centered in 1024x1024 with subtle glass rim + shadow).
+// Usage: swift scripts/make-icon.swift <input-master.png> <output-1024.png>
 import AppKit
 
-guard CommandLine.arguments.count == 2 else {
-    FileHandle.standardError.write(Data("Usage: swift scripts/make-icon.swift <output.png>\n".utf8))
+guard CommandLine.arguments.count == 3,
+      let src = NSImage(contentsOfFile: CommandLine.arguments[1]) else {
+    FileHandle.standardError.write(Data("Usage: swift scripts/make-icon.swift <input.png> <output.png>\n".utf8))
     exit(2)
 }
 
-let outPath = CommandLine.arguments[1]
+let outPath = CommandLine.arguments[2]
 let canvas: CGFloat = 1024
 let body: CGFloat = 824
 let radius: CGFloat = 185.4
@@ -32,8 +33,9 @@ let inset = (canvas - body) / 2
 let rect = NSRect(x: inset, y: inset, width: body, height: body)
 let shape = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
 
+// macOS native subtle drop shadow
 let shadow = NSShadow()
-shadow.shadowColor = NSColor.black.withAlphaComponent(0.26)
+shadow.shadowColor = NSColor.black.withAlphaComponent(0.32)
 shadow.shadowOffset = NSSize(width: 0, height: -10)
 shadow.shadowBlurRadius = 24
 NSGraphicsContext.saveGraphicsState()
@@ -42,45 +44,18 @@ NSColor.black.setFill()
 shape.fill()
 NSGraphicsContext.restoreGraphicsState()
 
+// Clip and draw full-bleed artwork cleanly inside the macOS squircle
 NSGraphicsContext.saveGraphicsState()
 shape.addClip()
-let topColor = NSColor.systemOrange
-let bottomColor = NSColor(calibratedRed: 0.92, green: 0.36, blue: 0.08, alpha: 1.0)
-let gradient = NSGradient(starting: topColor, ending: bottomColor)!
-gradient.draw(in: rect, angle: -90)
+src.draw(in: rect, from: .zero, operation: .copy, fraction: 1.0)
 
-let border = NSBezierPath(roundedRect: rect.insetBy(dx: 2, dy: 2), xRadius: radius - 2, yRadius: radius - 2)
-border.lineWidth = 4
-NSColor.white.withAlphaComponent(0.22).setStroke()
+// Subtle Liquid Glass specular inner rim
+let border = NSBezierPath(roundedRect: rect.insetBy(dx: 1.5, dy: 1.5), xRadius: radius - 1.5, yRadius: radius - 1.5)
+border.lineWidth = 3
+NSColor.white.withAlphaComponent(0.16).setStroke()
 border.stroke()
-
-if let baseSym = NSImage(systemSymbolName: "laptopcomputer", accessibilityDescription: nil) {
-    let cfg = NSImage.SymbolConfiguration(pointSize: 390, weight: .medium)
-        .applying(.init(paletteColors: [.white, .white.withAlphaComponent(0.18)]))
-    if let sym = baseSym.withSymbolConfiguration(cfg) {
-        let size = sym.size
-        let origin = NSPoint(
-            x: rect.midX - size.width / 2,
-            y: rect.midY - size.height / 2 - 14
-        )
-        sym.draw(in: NSRect(origin: origin, size: size))
-    }
-}
-
-if let sunBase = NSImage(systemSymbolName: "sun.max.fill", accessibilityDescription: nil) {
-    let cfg = NSImage.SymbolConfiguration(pointSize: 148, weight: .bold)
-        .applying(.init(paletteColors: [.white]))
-    if let sun = sunBase.withSymbolConfiguration(cfg) {
-        let size = sun.size
-        let origin = NSPoint(
-            x: rect.midX - size.width / 2,
-            y: rect.midY - size.height / 2 + 12
-        )
-        sun.draw(in: NSRect(origin: origin, size: size))
-    }
-}
-
 NSGraphicsContext.restoreGraphicsState()
+
 NSGraphicsContext.restoreGraphicsState()
 
 guard let png = rep.representation(using: .png, properties: [:]) else { exit(1) }
