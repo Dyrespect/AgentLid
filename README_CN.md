@@ -5,7 +5,7 @@
 <h1 align="center">AgentLid</h1>
 
 <p align="center">
-  <strong>合上 MacBook 屏幕，AI Agent 照常干活 —— 内置 iPhone 个人热点防断连。</strong>
+  <strong>合上 MacBook 屏幕，AI Agent 照常干活 —— 内置网络防断连保活。</strong>
 </p>
 
 <p align="center">
@@ -40,17 +40,17 @@
 
 ## 为什么做 AgentLid？
 
-当你在 MacBook 上跑着 **Claude Code、Codex、Cursor 或本地 AI Agent**，想合上屏幕、连着 **iPhone 个人热点** 带出门继续干活时，会撞上两个最头疼的坑：
+当你在 MacBook 上跑着 **Claude Code、Codex、Cursor 或本地 AI Agent**，想合上屏幕、连着 **手机热点、随身 Wi‑Fi 或车载网络** 带出门继续干活时，会撞上两个最头疼的坑：
 
 1. **合盖强制休眠**：普通 `caffeinate` 防休眠工具只管亮屏闲置，拦不住合盖触发的硬件睡眠。
-2. **手机热点 90 秒自动断网**：一旦 Agent 在本地思考或等你下一条指令、超过约 60～90 秒没网络流量，iPhone 会自动踢掉合盖 MacBook 的热点连接，电脑直接失联。
+2. **移动网络空闲自动断连**：一旦 Agent 在本地思考或等你下一条指令、超过约 60～90 秒没网络流量，手机热点、随身 Wi‑Fi、车载 Wi‑Fi 都会自动踢掉合盖的 MacBook，电脑直接失联。
 
 **AgentLid** 把这两件事放进一个像苹果自带「控制中心」一样克制干净的菜单栏小窗里，点一下拨开就能合盖拎走。
 
 ## 核心能力
 
 - **真·合盖不休眠且更省电**：底层切换苹果原生 `pmset -a disablesleep`，同时只持系统防闲置断言（不强制点亮屏幕），合盖灭屏省电、CPU 与网卡持续在线。
-- **iPhone 个人热点防断连**：开启期间每 25 秒发一次不到 200 字节的直连心跳（绕过系统代理直通热点），彻底治好热点空闲断连。
+- **网络防断连**：开启期间每 25 秒发一次不到 200 字节的直连心跳（绕过系统代理），彻底治好手机热点、随身 Wi‑Fi、车载网络等空闲断连。
 - **纯正 macOS 控制中心质感**：纯 SwiftUI 编写（`MenuBarExtra(.window)` 原生 Liquid Glass 液态玻璃 + 26×26 圆形控制中心徽章 + 原生分组设置窗），零 Electron、零硬编码颜色，自动跟随中英文与浅色/深色模式。
 - **灵活的保持时长**：支持 **一直开启**、**重新开盖为止**、**30 分钟 / 1 小时 / 2 小时**，菜单栏实时显示剩余时间防忘关。
 - **底线安全护栏**：默认开启 **20% 低电量自动恢复休眠**（插电回充 +5% 自动恢复）、启动对账真实 `pmset -g` 状态、退出软件自动复位系统休眠。
@@ -77,7 +77,7 @@ open /Applications/AgentLid.app
 
 - **合盖开关**：执行 `/usr/bin/pmset -a disablesleep 1`（关闭或退出时恢复为 `0`）。授权 `/etc/sudoers.d/agentlid` 后走 `sudo -n` 毫秒级免密切换，未授权时自动回退系统管理员认证弹窗。
 - **系统级防闲置**：调用 `IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleSystemSleep)`，避免亮屏耗电。
-- **热点保活**：通过独立直连 `URLSession`（`connectionProxyDictionary = [:]`）每 25 秒向 `http://captive.apple.com/hotspot-detect.html` 发一次轻量 `HEAD` 请求。
+- **网络保活**：通过独立直连 `URLSession`（`connectionProxyDictionary = [:]`）每 25 秒向 `http://captive.apple.com/hotspot-detect.html` 发一次轻量 `HEAD` 请求。
 - **隐私承诺**：零统计、零埋点、零崩溃上报。
 
 ## 出门散热提醒
@@ -101,7 +101,7 @@ VERSION="1.0.0" \
 
 ## 致谢
 
-本项目在 `pmset disablesleep`、低电量回差保护与合盖重开状态机思路上受到 MIT 开源项目 [daemonphantom/Awayke](https://github.com/daemonphantom/Awayke) 的启发，在此致谢。AgentLid 以 SwiftPM + 原生 SwiftUI 控制中心范式完全重写，并专门补齐了移动场景下的 iPhone 个人热点保活与双语体验。
+本项目在 `pmset disablesleep`、低电量回差保护与合盖重开状态机思路上受到 MIT 开源项目 [daemonphantom/Awayke](https://github.com/daemonphantom/Awayke) 的启发，在此致谢。AgentLid 以 SwiftPM + 原生 SwiftUI 控制中心范式完全重写，并专门补齐了移动场景下的网络防断连保活与双语体验。
 
 ## 开源协议
 

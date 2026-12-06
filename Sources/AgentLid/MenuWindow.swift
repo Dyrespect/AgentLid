@@ -65,7 +65,7 @@ struct MenuContent: View {
 
             // 3. On-the-Go Controls (same circular badge grammar)
             VStack(spacing: 2) {
-                HotspotCircleRow(model: model, reduceMotion: reduceMotion)
+                NetworkKeepAliveRow(model: model, reduceMotion: reduceMotion)
 
                 if !model.passwordlessReady {
                     ControlCircleRow(
@@ -272,7 +272,7 @@ private struct ModeCircleRow: View {
     }
 }
 
-private struct HotspotCircleRow: View {
+private struct NetworkKeepAliveRow: View {
     @ObservedObject var model: AppModel
     let reduceMotion: Bool
 
@@ -286,18 +286,18 @@ private struct HotspotCircleRow: View {
         }
         if isActivelyKeepingAlive {
             return model.network.connected
-                ? L10n.pick(zh: "保活中 · 25 秒直连防热点断网", en: "Active · 25s direct keep-alive")
+                ? L10n.pick(zh: "保活中 · 25 秒直连防空闲断网", en: "Active · 25s direct keep-alive")
                 : L10n.pick(zh: "等待网络连入", en: "Waiting for connection")
         }
-        return L10n.pick(zh: "开启合盖运行时自动保活", en: "Keeps iPhone Hotspot alive")
+        return L10n.pick(zh: "防止热点 / 随身 Wi‑Fi 空闲断网", en: "Prevents idle Wi‑Fi & hotspot drops")
     }
 
     var body: some View {
         ControlCircleRow(
-            symbol: "personalhotspot",
+            symbol: "wifi",
             active: isActivelyKeepingAlive,
             activeColor: .green,
-            title: L10n.pick(zh: "手机热点防断连", en: "Hotspot Keep-Alive"),
+            title: L10n.pick(zh: "网络防断连", en: "Network Keep-Alive"),
             subtitle: subtitleText,
             trailing: model.keepHotspotAlive
                 ? L10n.pick(zh: "开", en: "On")
@@ -307,8 +307,8 @@ private struct HotspotCircleRow: View {
             model.setKeepHotspotAlive(!model.keepHotspotAlive)
         }
         .help(L10n.pick(
-            zh: "开启合盖运行期间每 25 秒发一次极轻量直连心跳，防止 iPhone 个人热点因空闲自动断开",
-            en: "Sends a tiny direct ping every 25 seconds while active to prevent iPhone Personal Hotspot from idling out"
+            zh: "开启合盖运行期间每 25 秒发一次极轻量直连心跳，防止手机热点、随身 Wi‑Fi 或车载网络因空闲自动断开",
+            en: "Sends a tiny direct ping every 25 seconds while active to prevent hotspots, pocket Wi‑Fi, or car Wi‑Fi from idling out"
         ))
     }
 }

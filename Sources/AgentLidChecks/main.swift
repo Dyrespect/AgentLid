@@ -60,7 +60,7 @@ let symbols = [
     "battery.25percent",
     "infinity",
     "clock",
-    "personalhotspot",
+    "wifi",
     "touchid",
     "checkmark",
     "checkmark.circle.fill",

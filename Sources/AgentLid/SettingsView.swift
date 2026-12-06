@@ -9,7 +9,7 @@ struct SettingsView: View {
         Form {
             Section {
                 Toggle(
-                    L10n.pick(zh: "手机热点防断连", en: "Hotspot Keep-Alive"),
+                    L10n.pick(zh: "网络防断连", en: "Network Keep-Alive"),
                     isOn: Binding(
                         get: { model.keepHotspotAlive },
                         set: { model.setKeepHotspotAlive($0) }
@@ -31,8 +31,8 @@ struct SettingsView: View {
                 Text(L10n.pick(zh: "出门护栏", en: "On the Go"))
             } footer: {
                 Text(L10n.pick(
-                    zh: "合盖开启期间每 25 秒发一次极轻量直连心跳防止 iPhone 个人热点空闲断连；使用电池且电量低于设定值时自动恢复系统休眠。",
-                    en: "Sends a tiny direct ping every 25s while active so iPhone Personal Hotspot stays connected. Automatically restores sleep when battery drops below the limit."
+                    zh: "合盖开启期间每 25 秒发一次极轻量直连心跳，防止手机热点、随身 Wi‑Fi、车载网络等因空闲断连；使用电池且电量低于设定值时自动恢复系统休眠。",
+                    en: "Sends a tiny direct ping every 25s while active so hotspots, pocket Wi‑Fi, or car Wi‑Fi stay connected. Automatically restores sleep when battery drops below the limit."
                 ))
                 .font(.callout)
                 .foregroundStyle(.secondary)

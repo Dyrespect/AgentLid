@@ -5,7 +5,7 @@
 <h1 align="center">AgentLid</h1>
 
 <p align="center">
-  <strong>Keep AI agents running when your MacBook lid is closed — with iPhone Hotspot keep-alive.</strong>
+  <strong>Keep AI agents running when your MacBook lid is closed — with built-in Network Keep-Alive.</strong>
 </p>
 
 <p align="center">
@@ -40,17 +40,17 @@
 
 ## Why AgentLid?
 
-If you run **Claude Code, Codex, Cursor, or background AI agents** on a MacBook and need to close the lid, tether to your **iPhone Personal Hotspot**, and head out, two things immediately break:
+If you run **Claude Code, Codex, Cursor, or background AI agents** on a MacBook and need to close the lid, connect to a **phone hotspot, pocket Wi‑Fi, or car Wi‑Fi**, and head out, two things immediately break:
 
 1. **macOS forces sleep on lid close** — standard `caffeinate` tools only block idle sleep, not the hardware lid-close path.
-2. **iPhone Personal Hotspot drops idle Macs after ~60–90 seconds** — when an agent pauses to think or waits for your next prompt, iOS cuts the Wi‑Fi link and your closed MacBook goes offline.
+2. **Mobile networks drop idle Macs after ~60–90 seconds** — when an agent pauses to think or waits for your next prompt, phone hotspots, pocket Wi‑Fi routers, and in-car Wi‑Fi cut the connection and your closed MacBook goes offline.
 
 **AgentLid** fixes both inside a tiny, zero-bloat macOS menu bar popover designed to look and feel like Apple's own Control Center.
 
 ## Features
 
 - **True Lid-Closed Operation** — toggles Apple's `pmset -a disablesleep` cleanly while holding a system-sleep assertion (not display-wake), so your screen stays off to save battery while CPU and Wi‑Fi stay alive.
-- **iPhone Hotspot Keep-Alive** — sends a lightweight direct `HEAD` ping (`< 200 bytes`, bypassing system proxies) every 25 seconds while active so iPhone Personal Hotspot never idles out.
+- **Network Keep-Alive** — sends a lightweight direct `HEAD` ping (`< 200 bytes`, bypassing system proxies) every 25 seconds while active so phone hotspots, pocket Wi‑Fi, and car Wi‑Fi never idle out.
 - **Native macOS Control Center UI** — built in pure SwiftUI (`MenuBarExtra(.window)` + macOS Liquid Glass + native grouped `Settings`), zero Electron, zero hardcoded RGB colors, automatic English & Simplified Chinese.
 - **Bounded Sessions** — keep active **Indefinitely**, **Until Lid Reopens**, or for **30m / 1h / 2h** with live menu bar countdown.
 - **Safety Guardrails** — automatic low-battery cutoff (defaults to **20%**, resumes on AC after +5% hysteresis), startup `pmset -g` reconciliation, and automatic sleep restoration on quit.
@@ -77,7 +77,7 @@ open /Applications/AgentLid.app
 
 - **Lid-close override**: Runs `/usr/bin/pmset -a disablesleep 1` (and `0` on off/quit). Uses `sudo -n` if you authorized `/etc/sudoers.d/agentlid`, or falls back to standard macOS admin authentication (`osascript`).
 - **System-only wake assertion**: Uses `IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleSystemSleep)` instead of forcing the display awake, minimizing battery drain on the go.
-- **Hotspot keep-alive**: Uses an ephemeral direct `URLSession` (`connectionProxyDictionary = [:]`) to send a tiny `HEAD` request to `http://captive.apple.com/hotspot-detect.html` every 25 seconds while active.
+- **Network keep-alive**: Uses an ephemeral direct `URLSession` (`connectionProxyDictionary = [:]`) to send a tiny `HEAD` request to `http://captive.apple.com/hotspot-detect.html` every 25 seconds while active.
 - **Privacy**: Zero analytics, zero crash reporting, zero telemetry.
 
 ## Safety Notes
@@ -101,7 +101,7 @@ A ready-to-use GitHub Actions workflow is also included at `.github/workflows/re
 
 ## Acknowledgments
 
-Inspired by [daemonphantom/Awayke](https://github.com/daemonphantom/Awayke) (MIT), which pioneered the clean `pmset disablesleep` + low-battery hysteresis and lid-reopen session patterns on macOS. AgentLid is a ground-up SwiftPM/SwiftUI rewrite focused on native macOS Control Center ergonomics and mobile Hotspot reliability for background AI agents.
+Inspired by [daemonphantom/Awayke](https://github.com/daemonphantom/Awayke) (MIT), which pioneered the clean `pmset disablesleep` + low-battery hysteresis and lid-reopen session patterns on macOS. AgentLid is a ground-up SwiftPM/SwiftUI rewrite focused on native macOS Control Center ergonomics and mobile network keep-alive reliability for background AI agents.
 
 ## License
 
