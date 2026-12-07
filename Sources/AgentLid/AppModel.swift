@@ -16,18 +16,41 @@ final class AppModel: ObservableObject {
     @Published var keepNetworkAlive = true
     @Published var showMenuText = true
     @Published var passwordlessReady = false
+    @Published var helperState: HelperConnectionState = .disconnected
     @Published var launchAtLogin = false
     @Published var battery: BatterySnapshot?
     @Published var network = NetworkSnapshot(connected: true, wifi: true)
     @Published var lidClosed = false
     @Published var remainingSeconds: TimeInterval?
 
+    var onOpenClosedDisplayGuide: (() -> Void)?
+
+    static var isAppStoreBuild: Bool {
+        #if APP_STORE
+        true
+        #else
+        false
+        #endif
+    }
+
+    var closedDisplayReady: Bool {
+        #if APP_STORE
+        helperState.isReady
+        #else
+        true
+        #endif
+    }
+
     private var overrideBattery = false
     private var deadline: Date?
     private var countdownTicker: Timer?
     private let lidSession = LidSessionTracker()
 
+    #if !APP_STORE
     private let power = PowerController.shared
+    #else
+    private let helperBridge = HelperBridgeClient()
+    #endif
     private let wakeKeeper = SystemWakeKeeper()
     private let hotspotKeeper = HotspotKeeper()
     private let batteryMonitor = BatteryMonitor()
@@ -76,6 +99,7 @@ final class AppModel: ObservableObject {
         guard !snapshot else { return }
         refreshPermissionsAndLoginItem()
 
+        #if !APP_STORE
         if let sysDisabled = power.readSystemSleepDisabled(), sysDisabled {
             if passwordlessReady {
                 power.setSleepDisabled(false) { _ in }
@@ -84,6 +108,19 @@ final class AppModel: ObservableObject {
                 syncKeepers()
             }
         }
+        #else
+        helperBridge.onStateChange = { [weak self] newState in
+            guard let self else { return }
+            let wasReady = self.helperState.isReady
+            self.helperState = newState
+            self.passwordlessReady = newState.isReady
+            if !wasReady && newState.isReady && self.effectiveActive {
+                self.helperBridge.setSleepDisabled(true)
+            }
+        }
+        helperBridge.start()
+        helperBridge.ping()
+        #endif
 
         batteryMonitor.onChange = { [weak self] snap in
             self?.handleBattery(snap)
@@ -114,6 +151,7 @@ final class AppModel: ObservableObject {
     func menuOpened() {
         guard !snapshot else { return }
         refreshPermissionsAndLoginItem()
+        #if !APP_STORE
         if !busy, let sysDisabled = power.readSystemSleepDisabled() {
             if !intent && sysDisabled {
                 intent = true
@@ -124,12 +162,40 @@ final class AppModel: ObservableObject {
                 syncKeepers()
             }
         }
+        #else
+        helperBridge.ping()
+        #endif
     }
 
     func refreshPermissionsAndLoginItem() {
         guard !snapshot else { return }
+        #if !APP_STORE
         passwordlessReady = power.isPasswordlessInstalled()
+        #else
+        passwordlessReady = helperState.isReady
+        #endif
         launchAtLogin = (SMAppService.mainApp.status == .enabled)
+    }
+
+    func openClosedDisplayGuide() {
+        onOpenClosedDisplayGuide?()
+    }
+
+    func checkHelperStatus() {
+        guard !snapshot else { return }
+        #if APP_STORE
+        helperBridge.ping()
+        #endif
+    }
+
+    func openHelperGuidePage() {
+        NSWorkspace.shared.open(HelperBridgeProtocol.helperGuideURL)
+    }
+
+    func openInstalledHelperSetup() {
+        #if APP_STORE
+        helperBridge.openHelperSetup()
+        #endif
     }
 
     // MARK: - User Actions
@@ -223,6 +289,7 @@ final class AppModel: ObservableObject {
         refreshPermissionsAndLoginItem()
     }
 
+    #if !APP_STORE
     func setupPasswordless() {
         guard !snapshot, !busy else { return }
         NSApp.activate(ignoringOtherApps: true)
@@ -286,10 +353,12 @@ final class AppModel: ObservableObject {
             }
         }
     }
+    #endif
 
     // MARK: - Clean Termination
 
     func terminateCleanly(completion: @escaping @MainActor @Sendable () -> Void) {
+        #if !APP_STORE
         let sysOn = power.readSystemSleepDisabled() ?? false
         guard effectiveActive || (intent && sysOn) else {
             wakeKeeper.allow()
@@ -306,6 +375,14 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+        #else
+        if helperState.isReady {
+            helperBridge.setSleepDisabled(false)
+        }
+        wakeKeeper.allow()
+        hotspotKeeper.setRunning(false)
+        completion()
+        #endif
     }
 
     // MARK: - Internal State Transitions
@@ -317,8 +394,9 @@ final class AppModel: ObservableObject {
 
     private func applyIntent(_ wantOn: Bool, duration: DurationOption) {
         guard !busy else { return }
-        busy = true
 
+        #if !APP_STORE
+        busy = true
         power.setSleepDisabled(wantOn) { [weak self] result in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -326,21 +404,7 @@ final class AppModel: ObservableObject {
                     self.busy = false
                     switch result {
                     case .success:
-                        self.intent = wantOn
-                        self.suspendedForBattery = false
-                        self.overrideBattery = wantOn && self.isBelowFloor
-                        if wantOn {
-                            self.armTimer(for: duration)
-                            if self.autoOffOnReopen {
-                                self.lidSession.start(lidClosed: self.lidMonitor.isClosed)
-                            } else {
-                                self.lidSession.cancel()
-                            }
-                            self.requestNotificationsIfNeeded()
-                        } else {
-                            self.cancelTimersAndSessions()
-                        }
-                        self.syncKeepers()
+                        self.finishApplyIntent(wantOn, duration: duration)
                     case .cancelled:
                         break
                     case .failed(let msg):
@@ -352,6 +416,30 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+        #else
+        finishApplyIntent(wantOn, duration: duration)
+        if helperState.isReady {
+            helperBridge.setSleepDisabled(wantOn)
+        }
+        #endif
+    }
+
+    private func finishApplyIntent(_ wantOn: Bool, duration: DurationOption) {
+        intent = wantOn
+        suspendedForBattery = false
+        overrideBattery = wantOn && isBelowFloor
+        if wantOn {
+            armTimer(for: duration)
+            if autoOffOnReopen {
+                lidSession.start(lidClosed: lidMonitor.isClosed)
+            } else {
+                lidSession.cancel()
+            }
+            requestNotificationsIfNeeded()
+        } else {
+            cancelTimersAndSessions()
+        }
+        syncKeepers()
     }
 
     private func armTimer(for option: DurationOption) {
@@ -409,6 +497,7 @@ final class AppModel: ObservableObject {
             return
         }
 
+        #if !APP_STORE
         guard !busy else { return }
         busy = true
         power.setSleepDisabled(false) { [weak self] result in
@@ -433,6 +522,18 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+        #else
+        if helperState.isReady {
+            helperBridge.setSleepDisabled(false)
+        }
+        intent = false
+        overrideBattery = false
+        syncKeepers()
+        postNotification(
+            title: L10n.pick(zh: "AgentLid 已关闭", en: "AgentLid Turned Off"),
+            body: notificationBody
+        )
+        #endif
     }
 
     private func handleBattery(_ snap: BatterySnapshot) {
@@ -448,36 +549,47 @@ final class AppModel: ObservableObject {
             threshold: threshold
         )
         guard action != .none, !busy else { return }
-        busy = true
         let suspending = (action == .suspend)
 
+        #if !APP_STORE
+        busy = true
         power.setSleepDisabled(!suspending) { [weak self] result in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     self.busy = false
                     guard case .success = result else { return }
-                    self.suspendedForBattery = suspending
-                    self.syncKeepers()
-                    if suspending {
-                        self.postNotification(
-                            title: L10n.pick(zh: "低电量自动恢复休眠", en: "Paused for Low Battery"),
-                            body: L10n.pick(
-                                zh: "电量已低于 \(self.threshold)%，合盖将正常休眠以保护电池。",
-                                en: "Battery dropped below \(self.threshold)%. Normal sleep restored."
-                            )
-                        )
-                    } else {
-                        self.postNotification(
-                            title: L10n.pick(zh: "已恢复合盖运行", en: "AgentLid Resumed"),
-                            body: L10n.pick(
-                                zh: "已接通电源且电量回升，继续保持后台运行。",
-                                en: "Charging — lid-closed operation resumed."
-                            )
-                        )
-                    }
+                    self.finishBatteryTransition(suspending: suspending)
                 }
             }
+        }
+        #else
+        if helperState.isReady {
+            helperBridge.setSleepDisabled(!suspending)
+        }
+        finishBatteryTransition(suspending: suspending)
+        #endif
+    }
+
+    private func finishBatteryTransition(suspending: Bool) {
+        suspendedForBattery = suspending
+        syncKeepers()
+        if suspending {
+            postNotification(
+                title: L10n.pick(zh: "低电量自动恢复休眠", en: "Paused for Low Battery"),
+                body: L10n.pick(
+                    zh: "电量已低于 \(threshold)%，已恢复正常休眠以保护电池。",
+                    en: "Battery dropped below \(threshold)%. Normal sleep restored."
+                )
+            )
+        } else {
+            postNotification(
+                title: L10n.pick(zh: "已恢复后台运行", en: "AgentLid Resumed"),
+                body: L10n.pick(
+                    zh: "已接通电源且电量回升，继续保持后台运行。",
+                    en: "Charging — background operation resumed."
+                )
+            )
         }
     }
 
@@ -539,7 +651,9 @@ final class AppModel: ObservableObject {
                     ? L10n.pick(zh: "合盖中 · 掀开即恢复", en: "Lid closed · Auto-off on open")
                     : L10n.pick(zh: "合盖后掀开即恢复", en: "Auto-off on reopen")
             } else {
-                main = L10n.pick(zh: "合盖保持运行", en: "Running with lid closed")
+                main = closedDisplayReady
+                    ? L10n.pick(zh: "合盖保持运行", en: "Running with lid closed")
+                    : L10n.pick(zh: "开盖保持唤醒", en: "Keeping Mac awake")
             }
             return [main, batteryPart].compactMap { $0 }.joined(separator: " · ")
         }

@@ -57,7 +57,16 @@ expect(DurationFormat.compact(165 * 60, lang: .en), "2h 45m", "EN compact hours+
 expect(DurationFormat.compact(42 * 60, lang: .zh), "42分", "ZH compact minutes")
 expect(DurationFormat.compact(165 * 60, lang: .zh), "2小时45分", "ZH compact hours+minutes")
 
-// 6. SF Symbols verification
+// 6. Helper bridge protocol & state machine
+expect(HelperBridgeProtocol.watchdogTimeout > HelperBridgeProtocol.heartbeatInterval * 2, true, "watchdog exceeds 2x heartbeat")
+expect(HelperBridgeProtocol.helperGuideURL.scheme, "https", "helper guide URL uses https")
+expect(HelperConnectionState.disconnected.isReady, false, "disconnected not ready")
+expect(HelperConnectionState.needsSetup.isReady, false, "needsSetup not ready")
+expect(HelperConnectionState.connected(sleepDisabled: false).isReady, true, "connected(false) is ready")
+expect(HelperConnectionState.connected(sleepDisabled: false).isSleepDisabled, false, "connected(false) sleepDisabled")
+expect(HelperConnectionState.connected(sleepDisabled: true).isSleepDisabled, true, "connected(true) sleepDisabled")
+
+// 7. SF Symbols verification
 let symbols = [
     "laptopcomputer",
     "bolt.horizontal.circle.fill",
@@ -67,23 +76,27 @@ let symbols = [
     "wifi",
     "touchid",
     "checkmark.circle.fill",
+    "exclamationmark.circle.fill",
+    "circle",
     "chevron.right",
 ]
 for sym in symbols {
     expect(NSImage(systemSymbolName: sym, accessibilityDescription: nil) != nil, true, "SF Symbol exists: \(sym)")
 }
 
-// 7. Native UI guard: forbid hardcoded RGB/Hex colors in UI sources
-let root = URL(fileURLWithPath: #filePath)
+// 8. Native UI guard: forbid hardcoded RGB/Hex colors in UI sources (AgentLid + AgentLidHelper)
+let sourcesRoot = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent()
     .deletingLastPathComponent()
-    .appendingPathComponent("AgentLid")
-if let files = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
-    let forbidden = ["Color(red:", "NSColor(red:", "Color(hex:", "#FF", "UIColor("]
-    for f in files where f.pathExtension == "swift" {
-        let content = (try? String(contentsOf: f, encoding: .utf8)) ?? ""
-        for pat in forbidden {
-            expect(content.contains(pat), false, "\(f.lastPathComponent) forbids \(pat)")
+for dirName in ["AgentLid", "AgentLidHelper"] {
+    let dir = sourcesRoot.appendingPathComponent(dirName)
+    if let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
+        let forbidden = ["Color(red:", "NSColor(red:", "Color(hex:", "#FF", "UIColor("]
+        for f in files where f.pathExtension == "swift" {
+            let content = (try? String(contentsOf: f, encoding: .utf8)) ?? ""
+            for pat in forbidden {
+                expect(content.contains(pat), false, "\(dirName)/\(f.lastPathComponent) forbids \(pat)")
+            }
         }
     }
 }

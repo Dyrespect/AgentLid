@@ -70,8 +70,14 @@ cp -R build/AgentLid.app /Applications/AgentLid.app
 open /Applications/AgentLid.app
 ```
 
-> **Why isn't AgentLid on the Mac App Store?**
-> Mac App Store sandboxing blocks `pmset` system sleep overrides. Like Lunar, AlDente, and BetterDisplay, AgentLid is distributed directly via source and GitHub Releases.
+## Closed-Display Helper
+
+If you installed **AgentLid from the Mac App Store**, awake timers, low-battery protection, and Network Keep-Alive work out of the box inside Apple's App Sandbox. Because Mac App Store sandboxing prevents modifying system lid-sleep (`pmset -a disablesleep`), closed-display mode is powered by the free, open-source companion **`AgentLid Helper.app`** (similar to Amphetamine Enhancer):
+
+1. Download **`AgentLid Helper.app`** from [GitHub Releases](https://github.com/Dyrespect/AgentLid/releases) (or build both locally with `APP_STORE=1 ./build.sh`).
+2. Drag `AgentLid Helper.app` into `/Applications` and double-click it.
+3. Click **One-Click Setup** and authenticate once with Touch ID / password. It writes the narrow `/etc/sudoers.d/agentlid` rule, enables silent background launch at login, and automatically connects to AgentLid.
+4. Click **Run in Background** — zero Dock icon, zero menu bar icon, and a built-in 35-second safety watchdog automatically restores normal sleep if AgentLid ever exits unexpectedly. You can uninstall and restore defaults with one click inside the Helper anytime.
 
 ## How It Works
 

@@ -70,8 +70,14 @@ cp -R build/AgentLid.app /Applications/AgentLid.app
 open /Applications/AgentLid.app
 ```
 
-> **为什么不上架 Mac App Store？**
-> Mac App Store 强制应用沙盒，会封死系统级 `pmset` 休眠开关。与 Lunar、AlDente、BetterDisplay 一样，AgentLid 通过开源源码与 GitHub Releases 直接分发。
+## 合盖模式小助手（Mac App Store 版专用）
+
+如果你使用的是 **Mac App Store 沙盒版 AgentLid**，开盖防休眠、12 档时长滑块、低电量保护与网络防断连全部开箱即用；由于苹果沙盒禁止直接改系统合盖电源开关（`pmset -a disablesleep`），真·合盖不休眠通过免费开源的配套小助手 **`AgentLid Helper.app`** 解锁（类似 Amphetamine Enhancer）：
+
+1. 前往 [GitHub Releases](https://github.com/Dyrespect/AgentLid/releases) 下载最新版 **`AgentLid Helper.app`**（或本地执行 `APP_STORE=1 ./build.sh` 同时构建沙盒版与小助手）。
+2. 把 `AgentLid Helper.app` 拖进「应用程序」并双击打开。
+3. 点击 **「一键完成配置」**，验证一次触控 ID 或开机密码，自动写入最小权限 `/etc/sudoers.d/agentlid` 并开启开机静默桥接，App Store 版 AgentLid 会立刻自动联通变绿。
+4. 点击 **「隐藏到后台运行」** —— 不占程序坞、不占菜单栏，内置 35 秒安全看门狗（若主程序异常退出会自动恢复正常休眠），随时可再次双击助手一键卸载并恢复默认。
 
 ## 工作原理
 

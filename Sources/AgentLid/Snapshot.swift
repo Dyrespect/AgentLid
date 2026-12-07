@@ -35,6 +35,16 @@ enum Snapshot {
                             .background(Color(nsColor: .windowBackgroundColor)),
                         "\(lang.rawValue)-settings-\(theme)"
                     )
+
+                    #if APP_STORE
+                    let guideModel = AppModel(snapshot: true)
+                    guideModel.helperState = .disconnected
+                    await render(
+                        ClosedDisplayGuideView(model: guideModel)
+                            .background(Color(nsColor: .windowBackgroundColor)),
+                        "\(lang.rawValue)-guide-\(theme)"
+                    )
+                    #endif
                 }
             }
             print("Snapshots saved to: \(dir.path)")

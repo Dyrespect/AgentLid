@@ -62,6 +62,26 @@ struct MenuContent: View {
                 ReopenAutoOffRow(model: model, reduceMotion: reduceMotion)
                 NetworkKeepAliveRow(model: model, reduceMotion: reduceMotion)
 
+                #if APP_STORE
+                if !model.helperState.isReady {
+                    ControlCircleRow(
+                        symbol: "laptopcomputer",
+                        active: false,
+                        activeColor: .orange,
+                        title: L10n.pick(zh: "合盖模式扩展", en: "Closed-Display Mode"),
+                        subtitle: model.helperState == .needsSetup
+                            ? L10n.pick(zh: "已检测到助手 · 点击完成授权", en: "Helper found · Finish setup")
+                            : L10n.pick(zh: "配好开源助手即可合盖运行", en: "Pair free helper for lid-closed mode"),
+                        trailing: model.helperState == .needsSetup
+                            ? L10n.pick(zh: "待授权", en: "Finish")
+                            : L10n.pick(zh: "去配置", en: "Set Up"),
+                        chevron: true,
+                        reduceMotion: reduceMotion
+                    ) {
+                        model.openClosedDisplayGuide()
+                    }
+                }
+                #else
                 if !model.passwordlessReady {
                     ControlCircleRow(
                         symbol: "touchid",
@@ -75,6 +95,7 @@ struct MenuContent: View {
                         model.setupPasswordless()
                     }
                 }
+                #endif
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 8)

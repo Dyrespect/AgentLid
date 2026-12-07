@@ -11,124 +11,149 @@ public enum PowerChangeResult: Sendable {
     case failed(String)
 }
 
-// MARK: - pmset Control & Narrow Passwordless Rule
+#if !APP_STORE
+// MARK: - pmset Control & Narrow Passwordless Rule (Direct / GitHub Edition)
 
 final class PowerController: Sendable {
     static let shared = PowerController()
 
     func isPasswordlessInstalled() -> Bool {
-        FileManager.default.fileExists(atPath: SudoersRule.filePath)
+        PmsetExecutor.isPasswordlessInstalled()
     }
 
     func readSystemSleepDisabled() -> Bool? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
-        process.arguments = ["-g"]
-        let out = Pipe()
-        process.standardOutput = out
-        process.standardError = Pipe()
-        do {
-            try process.run()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0 else { return nil }
-            let data = out.fileHandleForReading.readDataToEndOfFile()
-            guard let text = String(data: data, encoding: .utf8) else { return nil }
-            return PmsetParser.parseSleepDisabled(text)
-        } catch {
-            return nil
-        }
+        PmsetExecutor.readSystemSleepDisabled()
     }
 
     func setSleepDisabled(_ disable: Bool, completion: @escaping @Sendable (PowerChangeResult) -> Void) {
         let flag = disable ? "1" : "0"
         DispatchQueue.global(qos: .userInitiated).async {
-            if self.isPasswordlessInstalled() {
-                if self.runSudoNonInteractive(flag: flag) {
+            if PmsetExecutor.isPasswordlessInstalled() {
+                if PmsetExecutor.runSudoNonInteractive(disableSleep: disable) {
                     completion(.success)
                     return
                 }
             }
-            completion(self.runAppleScriptAdmin("/usr/bin/pmset -a disablesleep \(flag)"))
+            let res = PmsetExecutor.runAppleScriptAdmin("/usr/bin/pmset -a disablesleep \(flag)")
+            completion(Self.mapResult(res))
         }
     }
 
     func installPasswordless(username: String, completion: @escaping @Sendable (PowerChangeResult) -> Void) {
-        guard let rule = SudoersRule.make(username: username) else {
-            completion(.failed(L10n.pick(
-                zh: "当前系统用户名格式不支持自动配置免密。",
-                en: "Current macOS username is not supported for automatic sudoers setup."
-            )))
-            return
-        }
         DispatchQueue.global(qos: .userInitiated).async {
-            let tmpPath = "/tmp/agentlid_sudoers_\(UUID().uuidString)"
-            let tmpURL = URL(fileURLWithPath: tmpPath)
-            do {
-                try Data(rule.utf8).write(to: tmpURL, options: .atomic)
-                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tmpPath)
-            } catch {
-                completion(.failed(error.localizedDescription))
-                return
-            }
-
-            let cmd = "/usr/sbin/chown root:wheel '\(tmpPath)' && /bin/chmod 0440 '\(tmpPath)' && /usr/sbin/visudo -cf '\(tmpPath)' && /bin/mv -f '\(tmpPath)' '\(SudoersRule.filePath)'"
-            let result = self.runAppleScriptAdmin(cmd)
-            try? FileManager.default.removeItem(atPath: tmpPath)
-            completion(result)
+            completion(Self.mapResult(PmsetExecutor.installPasswordless(username: username)))
         }
     }
 
     func removePasswordless(completion: @escaping @Sendable (PowerChangeResult) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let result = self.runAppleScriptAdmin("/bin/rm -f '\(SudoersRule.filePath)'")
-            completion(result)
+            completion(Self.mapResult(PmsetExecutor.removePasswordless()))
         }
     }
 
-    private func runSudoNonInteractive(flag: String) -> Bool {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
-        p.arguments = ["-n", "/usr/bin/pmset", "-a", "disablesleep", flag]
-        p.standardOutput = Pipe()
-        p.standardError = Pipe()
-        do {
-            try p.run()
-            p.waitUntilExit()
-            return p.terminationStatus == 0
-        } catch {
-            return false
-        }
-    }
-
-    private func runAppleScriptAdmin(_ shellCommand: String) -> PowerChangeResult {
-        let escaped = shellCommand
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-        let script = "do shell script \"\(escaped)\" with administrator privileges"
-
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        p.arguments = ["-e", script]
-        let errPipe = Pipe()
-        p.standardOutput = Pipe()
-        p.standardError = errPipe
-        do {
-            try p.run()
-            p.waitUntilExit()
-            if p.terminationStatus == 0 {
-                return .success
-            }
-            let data = errPipe.fileHandleForReading.readDataToEndOfFile()
-            let msg = (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if msg.contains("User canceled") || msg.contains("(-128)") || msg.contains("用户已取消") {
-                return .cancelled
-            }
-            return .failed(msg.isEmpty ? "Exit code \(p.terminationStatus)" : msg)
-        } catch {
-            return .failed(error.localizedDescription)
+    private static func mapResult(_ r: PmsetExecutionResult) -> PowerChangeResult {
+        switch r {
+        case .success: return .success
+        case .cancelled: return .cancelled
+        case .failed(let msg): return .failed(msg)
         }
     }
 }
+#else
+// MARK: - App-Sandbox-Safe Companion Helper Bridge (Mac App Store Edition)
+
+@MainActor
+final class HelperBridgeClient {
+    var onStateChange: ((HelperConnectionState) -> Void)?
+
+    private var observers: [NSObjectProtocol] = []
+    private var heartbeatTimer: Timer?
+    private var pingTimeoutWork: DispatchWorkItem?
+    private var receivedReplyForPing = false
+
+    func start() {
+        guard observers.isEmpty else { return }
+        let dnc = DistributedNotificationCenter.default()
+
+        observers.append(dnc.addObserver(forName: HelperBridgeProtocol.statusReadyOff, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.markReply(.connected(sleepDisabled: false))
+            }
+        })
+        observers.append(dnc.addObserver(forName: HelperBridgeProtocol.statusReadyOn, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.markReply(.connected(sleepDisabled: true))
+            }
+        })
+        observers.append(dnc.addObserver(forName: HelperBridgeProtocol.statusNeedsAuth, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.markReply(.needsSetup)
+            }
+        })
+        observers.append(dnc.addObserver(forName: HelperBridgeProtocol.statusError, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.markReply(.needsSetup)
+            }
+        })
+    }
+
+    func ping() {
+        receivedReplyForPing = false
+        pingTimeoutWork?.cancel()
+        post(HelperBridgeProtocol.ping)
+
+        let work = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                guard let self, !self.receivedReplyForPing else { return }
+                self.onStateChange?(.disconnected)
+            }
+        }
+        pingTimeoutWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+    }
+
+    func setSleepDisabled(_ disable: Bool) {
+        post(disable ? HelperBridgeProtocol.enableSleepDisable : HelperBridgeProtocol.disableSleepDisable)
+        setHeartbeatRunning(disable)
+    }
+
+    func openHelperSetup() {
+        post(HelperBridgeProtocol.openSetup)
+    }
+
+    private func setHeartbeatRunning(_ running: Bool) {
+        if running {
+            guard heartbeatTimer == nil else { return }
+            let timer = Timer(timeInterval: HelperBridgeProtocol.heartbeatInterval, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.post(HelperBridgeProtocol.heartbeat)
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            heartbeatTimer = timer
+        } else {
+            heartbeatTimer?.invalidate()
+            heartbeatTimer = nil
+        }
+    }
+
+    private func markReply(_ state: HelperConnectionState) {
+        receivedReplyForPing = true
+        pingTimeoutWork?.cancel()
+        pingTimeoutWork = nil
+        onStateChange?(state)
+    }
+
+    private func post(_ name: Notification.Name) {
+        DistributedNotificationCenter.default().postNotificationName(
+            name,
+            object: nil,
+            userInfo: nil,
+            deliverImmediately: true
+        )
+    }
+}
+#endif
 
 // MARK: - Prevent Idle System/Network Sleep (Allows Display to Turn Off for Battery Efficiency)
 

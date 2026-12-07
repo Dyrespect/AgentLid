@@ -57,6 +57,47 @@ struct SettingsView: View {
                 )
             }
 
+            #if APP_STORE
+            Section {
+                LabeledContent(L10n.pick(zh: "合盖助手状态", en: "Closed-Display Helper")) {
+                    HStack(spacing: 10) {
+                        switch model.helperState {
+                        case .connected:
+                            Label(L10n.pick(zh: "已连接", en: "Connected"), systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                            Button(L10n.pick(zh: "查看指南…", en: "Guide…")) {
+                                model.openClosedDisplayGuide()
+                            }
+                        case .needsSetup:
+                            Label(L10n.pick(zh: "待完成授权", en: "Needs Setup"), systemImage: "exclamationmark.circle.fill")
+                                .foregroundStyle(.orange)
+                            Button(L10n.pick(zh: "去配置…", en: "Set Up…")) {
+                                model.openClosedDisplayGuide()
+                            }
+                            .buttonStyle(.borderedProminent)
+                        case .disconnected:
+                            Text(L10n.pick(zh: "未安装", en: "Not Installed"))
+                                .foregroundStyle(.secondary)
+                            Button(L10n.pick(zh: "配置指南…", en: "Set Up…")) {
+                                model.openClosedDisplayGuide()
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            } header: {
+                Text(L10n.pick(zh: "合盖运行扩展", en: "Closed-Display Extension"))
+            } footer: {
+                Text(L10n.pick(
+                    zh: "Mac App Store 沙盒版原生支持开盖防休眠与网络防断连；配合免费开源的 AgentLid Helper 可解锁真·合盖不休眠。",
+                    en: "The Mac App Store edition includes awake timers and Network Keep-Alive out of the box. Pair with the free open-source AgentLid Helper for closed-display mode."
+                ))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            #else
             Section {
                 LabeledContent(L10n.pick(zh: "一键免密切换", en: "Passwordless Toggle")) {
                     if model.passwordlessReady {
@@ -86,6 +127,7 @@ struct SettingsView: View {
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            #endif
         }
         .formStyle(.grouped)
         .frame(width: 450, height: 468)

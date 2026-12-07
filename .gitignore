@@ -1,5 +1,7 @@
 .build/
+.build-appstore/
 build/
+*.pkg
 .DS_Store
 *.log
 *.zip

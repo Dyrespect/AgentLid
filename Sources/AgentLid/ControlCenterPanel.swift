@@ -25,6 +25,7 @@ final class StatusBarController: NSObject {
     private let panel: ControlCenterPanel
     private let hostingView: NSHostingView<AnyView>
     private var settingsWindow: NSWindow?
+    private var guideWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
     private var globalMonitor: Any?
     private var localMonitor: Any?
@@ -50,6 +51,9 @@ final class StatusBarController: NSObject {
         setupPanel()
         setupStatusItem()
         observeModel()
+        model.onOpenClosedDisplayGuide = { [weak self] in
+            self?.openGuideWindow()
+        }
     }
 
     // MARK: - Setup
@@ -297,6 +301,24 @@ final class StatusBarController: NSObject {
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func openGuideWindow() {
+        requestDismiss()
+        if guideWindow == nil {
+            let view = ClosedDisplayGuideView(model: model) { [weak self] in
+                self?.guideWindow?.orderOut(nil)
+            }
+            let hosting = NSHostingController(rootView: view)
+            let w = NSWindow(contentViewController: hosting)
+            w.title = L10n.pick(zh: "合盖运行配置", en: "Closed-Display Setup")
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            w.center()
+            guideWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        guideWindow?.makeKeyAndOrderFront(nil)
     }
 }
 

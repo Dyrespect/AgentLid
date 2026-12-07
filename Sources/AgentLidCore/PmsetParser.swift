@@ -1,6 +1,8 @@
 import Foundation
 
+#if !APP_STORE
 /// Parses real system sleep state from `pmset -g` and generates narrow sudoers rules.
+/// Excluded from Mac App Store builds so no privileged-command strings enter the sandboxed binary.
 public enum PmsetParser {
     public static func parseSleepDisabled(_ output: String) -> Bool? {
         for rawLine in output.components(separatedBy: .newlines) {
@@ -37,3 +39,4 @@ public enum SudoersRule {
         """
     }
 }
+#endif

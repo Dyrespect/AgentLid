@@ -1,6 +1,6 @@
 // swift-tools-version:5.9
 // AgentLid — Keep AI agents running when your MacBook lid is closed.
-// Build & bundle with: ./build.sh
+// Build & bundle with: ./build.sh (Direct) or APP_STORE=1 ./build.sh (Mac App Store + Helper)
 import PackageDescription
 
 let package = Package(
@@ -8,6 +8,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "AgentLid", targets: ["AgentLid"]),
+        .executable(name: "AgentLidHelper", targets: ["AgentLidHelper"]),
     ],
     targets: [
         .target(name: "AgentLidCore", path: "Sources/AgentLidCore"),
@@ -21,6 +22,15 @@ let package = Package(
                 .linkedFramework("Network"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("UserNotifications"),
+            ]
+        ),
+        .executableTarget(
+            name: "AgentLidHelper",
+            dependencies: ["AgentLidCore"],
+            path: "Sources/AgentLidHelper",
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                .linkedFramework("ServiceManagement"),
             ]
         ),
         .executableTarget(
