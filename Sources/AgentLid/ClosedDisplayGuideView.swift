@@ -38,8 +38,8 @@ struct ClosedDisplayGuideView: View {
                     number: 1,
                     title: L10n.pick(zh: "获取免费开源助手", en: "Get the Open-Source Helper"),
                     detail: L10n.pick(
-                        zh: "在浏览器打开项目主页，下载最新版 AgentLid Helper.app 并移入「应用程序」。",
-                        en: "Open the project page in your browser, download AgentLid Helper.app, and drag it to Applications."
+                        zh: "在浏览器打开官方助手页（支持国内高速下载），解压后将 AgentLid Helper.app 移入「应用程序」。",
+                        en: "Open the helper page in your browser, download AgentLid Helper.app, and drag it to Applications."
                     )
                 ) {
                     Button(L10n.pick(zh: "打开助手页面", en: "Open Helper Page")) {

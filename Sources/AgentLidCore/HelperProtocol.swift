@@ -6,7 +6,11 @@ import Foundation
 /// which macOS allows inside strict App Sandbox (`com.apple.security.app-sandbox = true`)
 /// without requiring any temporary entitlements or custom Mach services.
 public enum HelperBridgeProtocol {
+    #if APP_STORE
+    public static let helperGuideURL = URL(string: "https://pilipala.zj.cn/agentlid/")!
+    #else
     public static let helperGuideURL = URL(string: "https://github.com/Dyrespect/AgentLid#closed-display-helper")!
+    #endif
 
     /// App Store AgentLid -> AgentLid Helper
     public static let ping = Notification.Name("com.agentlid.bridge.ping")
