@@ -19,6 +19,7 @@ final class HelperModel: ObservableObject {
     var onHideWindow: (() -> Void)?
 
     private var observers: [NSObjectProtocol] = []
+    private var wakeObserver: NSObjectProtocol?
     private var watchdogTimer: Timer?
     private var lastHeartbeat: Date?
     private var holdingSleepDisable = false
@@ -26,7 +27,23 @@ final class HelperModel: ObservableObject {
     func start() {
         refresh()
         installBridgeObservers()
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.healIfHolding()
+            }
+        }
         broadcastStatus()
+    }
+
+    private func healIfHolding() {
+        guard holdingSleepDisable, PmsetExecutor.isPasswordlessInstalled() else { return }
+        if PmsetExecutor.readSystemSleepDisabled() == false {
+            handleSetSleepDisabled(true)
+        }
     }
 
     func refresh() {
@@ -159,6 +176,7 @@ final class HelperModel: ObservableObject {
         observers.append(dnc.addObserver(forName: HelperBridgeProtocol.heartbeat, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.lastHeartbeat = Date()
+                self?.healIfHolding()
             }
         })
 

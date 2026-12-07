@@ -44,6 +44,7 @@ final class AppModel: ObservableObject {
     private var overrideBattery = false
     private var deadline: Date?
     private var countdownTicker: Timer?
+    private var wakeObserver: NSObjectProtocol?
     private let lidSession = LidSessionTracker()
 
     #if !APP_STORE
@@ -146,24 +147,44 @@ final class AppModel: ObservableObject {
             self?.network = snap
         }
         networkMonitor.start()
+
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.reconcileOrHealActiveSession()
+            }
+        }
     }
 
     func menuOpened() {
         guard !snapshot else { return }
         refreshPermissionsAndLoginItem()
+        reconcileOrHealActiveSession()
+    }
+
+    /// Never silently turn off an active user session when inspecting the menu bar or waking from sleep.
+    /// If macOS `powerd` resets `SleepDisabled` to 0 across a wake/power-source transition, quietly re-apply it.
+    private func reconcileOrHealActiveSession() {
+        guard !snapshot else { return }
         #if !APP_STORE
-        if !busy, let sysDisabled = power.readSystemSleepDisabled() {
-            if !intent && sysDisabled {
-                intent = true
-                syncKeepers()
-            } else if effectiveActive && !sysDisabled {
-                intent = false
-                cancelTimersAndSessions()
-                syncKeepers()
+        guard !busy else { return }
+        if effectiveActive {
+            if let sysDisabled = power.readSystemSleepDisabled(), !sysDisabled, passwordlessReady {
+                power.setSleepDisabled(true) { _ in }
             }
+            syncKeepers()
+        } else if !intent, let sysDisabled = power.readSystemSleepDisabled(), sysDisabled {
+            intent = true
+            syncKeepers()
         }
         #else
         helperBridge.ping()
+        if effectiveActive && helperState.isReady {
+            helperBridge.setSleepDisabled(true)
+        }
         #endif
     }
 
@@ -537,6 +558,7 @@ final class AppModel: ObservableObject {
     }
 
     private func handleBattery(_ snap: BatterySnapshot) {
+        let powerSourceChanged = (battery != nil && battery?.onAC != snap.onAC)
         battery = snap
         overrideBattery = AutoOffPolicy.shouldKeepOverride(overrideBattery, onAC: snap.onAC)
 
@@ -548,7 +570,13 @@ final class AppModel: ObservableObject {
             onAC: snap.onAC,
             threshold: threshold
         )
-        guard action != .none, !busy else { return }
+        if action == .none {
+            if powerSourceChanged && effectiveActive {
+                reconcileOrHealActiveSession()
+            }
+            return
+        }
+        guard !busy else { return }
         let suspending = (action == .suspend)
 
         #if !APP_STORE
